@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zenite Voo · Planejador</title>
+<meta name="claude:search" content="Planejador de voos de mapeamento com drone em grade para ortomosaico. Importa a área em KML, calcula linhas, fotos, sobreposição e baterias sobre imagem de satélite e exporta o plano.">
+<meta name="description" content="Planejador de mapeamento com drone da Zenite: área, linhas de voo, fotos e baterias.">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://server.arcgisonline.com; connect-src 'self' blob:; font-src 'self'; base-uri 'none'; form-action 'none'; manifest-src 'self'; worker-src 'self'">
+<meta name="theme-color" content="#0B2545">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230B2545'/%3E%3Cpath d='M9 10h14L9 22h14' stroke='%23BDF224' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="lib/leaflet.css">
+<link rel="stylesheet" href="motion.css">
+<style>
+:root{color-scheme:light dark;
+  --principal:#0B2545;--destaque:#BDF224;--clara:#5F738C;--escura:#040E1A;
+  --m-accent:#BDF224;--m-accent-texto:#0B2545;
+  --bg:light-dark(#ffffff,#0a1524);--bg2:light-dark(#f2f5f9,#0f1d31);--ink:light-dark(#0B2545,#eef3f9);
+  --quieto:light-dark(#4f6178,#9fb0c6);--linha:light-dark(#dbe3ec,#22344d);--perigo:light-dark(#b42318,#ff8a80)}
+html.tema-sol{color-scheme:light;--quieto:#2b3d54;--linha:#aebccd;--bg2:#eef2f7}
+html.tema-escuro{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;touch-action:manipulation}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}
+  /* exceção: a barra de "segure para decolar" é informação, não enfeite */
+  #bPrincipal.segurando::before{transition:transform 1.5s linear!important}}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--destaque);outline-offset:2px}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 400px;height:100%}
+#mapa{height:100%;background:#0b1726}
+.painel{height:100%;overflow-y:auto;border-left:1px solid var(--linha);background:var(--bg);padding:0 0 110px}
+@media (max-width:899px){
+  body{overflow:auto}
+  .app{display:block;height:auto}
+  #mapa{height:56vh;position:sticky;top:0;z-index:1}
+  .painel{height:auto;overflow:visible;border:0;position:relative;z-index:2;border-radius:18px 18px 0 0;margin-top:-18px;box-shadow:0 -6px 24px #0003}
+}
+</style>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icone-192.png">
+<script src="registrar.js"></script>
+</head>
+<body>
+<div class="m-app app">
+  <div id="mapa" role="region" aria-label="Mapa com a área e as linhas de voo"></div>
+
+  <style>
+  .topo{position:sticky;top:0;z-index:5;background:var(--principal);color:#fff;padding:14px 18px 12px;display:flex;align-items:center;gap:12px}
+  .marca{display:flex;align-items:center;gap:10px;flex:1}
+  .marca svg{width:34px;height:34px;flex:none}
+  .marca b{font-size:18px;letter-spacing:.2px}
+  .marca small{display:block;color:#c7d3e3;font-size:12.5px;font-weight:400}
+  .btn{border:1px solid var(--linha);background:var(--bg);border-radius:12px;min-height:48px;padding:8px 14px;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:600}
+  .btn:active{transform:scale(.96)}
+  .btn svg{width:18px;height:18px;flex:none}
+  .btn.forte{background:var(--destaque);color:var(--principal);border-color:transparent}
+  .btn.claro{background:transparent;color:#fff;border-color:#ffffff40}
+  .btn.perigo{color:var(--perigo)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .m-conquista-card{color:var(--principal)!important}.m-conquista-sub{color:#4f6178!important}.m-conquista-btn{background:var(--principal)!important}
+  .sec{padding:16px 18px;border-bottom:1px solid var(--linha)}
+  .sec h2{font-size:13px;font-weight:700;color:var(--quieto);margin:0 0 10px}
+  .linha-btns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .status{margin:10px 0 0;color:var(--quieto);font-size:13.5px}
+  label.campo{display:block;margin:0 0 12px}
+  label.campo>span{display:flex;justify-content:space-between;font-size:14px;margin-bottom:4px}
+  label.campo>span output{font-weight:700}
+  input[type=text],select,input[type=number]{width:100%;min-height:48px;border:1px solid var(--linha);border-radius:10px;padding:8px 12px;background:var(--bg2);font-size:16px}
+  input[type=range]{width:100%;accent-color:var(--principal);height:44px}
+  @media (prefers-color-scheme:dark){html:not(.tema-sol) input[type=range]{accent-color:var(--destaque)}}
+  html.tema-escuro input[type=range]{accent-color:var(--destaque)}
+  .dupla{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .alterna{display:flex;align-items:center;justify-content:space-between;min-height:48px;margin-bottom:6px}
+  .btn.carregando{position:relative;color:transparent!important}
+  .btn.carregando::after{content:"";position:absolute;width:20px;height:20px;border-radius:50%;border:3px solid var(--quieto);border-top-color:transparent;animation:gira .8s linear infinite}
+  @keyframes gira{to{transform:rotate(360deg)}}
+  .btn.icone{min-width:48px;padding:8px}
+  .acoes-vazio{margin-top:12px}
+  .tipos{display:grid;gap:8px}
+  .tipo{display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;align-items:center;text-align:left;width:100%;min-height:64px;padding:10px 14px;border-radius:14px;border:2px solid var(--linha);background:var(--bg)}
+  .tipo svg{width:28px;height:28px}
+  .tipo b{display:block;font-size:15.5px}
+  .tipo small{color:var(--quieto);font-size:13px}
+  .tipo[aria-checked=true]{border-color:var(--principal);background:var(--bg2)}
+  html.tema-escuro .tipo[aria-checked=true]{border-color:var(--destaque)}
+  @media (prefers-color-scheme:dark){html:not(.tema-sol) .tipo[aria-checked=true]{border-color:var(--destaque)}}
+  .resultado .btn.claro{color:#fff}
+  .m-switch{flex:none}
+  </style>
+  <aside class="painel" id="painel">
+    <header class="topo">
+      <div class="marca">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#fff"/><path d="M9 10h14L9 22h14" stroke="#0B2545" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div><b>Zenite Voo</b><small>Planejador de mapeamento</small></div>
+      </div>
+      <button class="btn claro icone m-ripple" id="bTema" type="button" data-haptic="leve" aria-label="Tema automático. Toque para trocar."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+      <button class="btn claro m-ripple" id="bPlanos" type="button" data-haptic="leve" aria-haspopup="dialog">Meus planos</button>
+    </header>
+
+    <section class="sec">
+      <label class="campo"><span>Nome do plano</span><input type="text" id="nome" maxlength="80" autocomplete="off" placeholder="Ex.: Fazenda Pontal Sol"></label>
+      <h2>Área</h2>
+      <div class="linha-btns">
+        <button class="btn m-ripple" id="bImportar" type="button" data-haptic="leve"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v3h16v-3"/></svg>Importar</button>
+        <button class="btn m-ripple" id="bDesenhar" type="button" aria-pressed="false" data-haptic="leve"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20l4-1 11-11-3-3L5 16l-1 4z"/></svg><span>Desenhar</span></button>
+        <button class="btn m-ripple" id="bDesfazer" type="button" data-haptic="leve" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg>Desfazer</button>
+      </div>
+      <input type="file" id="arquivo" accept=".kml,.kmz,.json,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz,application/json" hidden>
+      <p class="status" id="stSat" hidden></p>
+      <p class="status" id="stArea" aria-live="polite">Importe o KML da área (Google Maps, Google Earth ou Drone Harmony) ou toque em Desenhar e marque os cantos no mapa.</p>
+    </section>
+
+    <section class="sec">
+      <h2 id="tTipo">Tipo de voo</h2>
+      <div class="tipos" role="radiogroup" aria-labelledby="tTipo" id="tipos">
+        <button type="button" class="tipo m-ripple" role="radio" aria-checked="true" data-tipo="grade" data-haptic="leve">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4h16v16H4z"/><path d="M8 4v16M12 4v16M16 4v16" stroke-dasharray="2 2"/></svg>
+          <span><b>Mapeamento em grade</b><small>Ortomosaico: linhas paralelas sobre a área</small></span>
+        </button>
+      </div>
+      <input type="hidden" id="tipo" value="grade">
+    </section>
+
+    <section class="sec" data-config-tipo="grade">
+      <h2>Drone e voo</h2>
+      <label class="campo"><span>Drone e câmera</span>
+        <select id="camera"><option value="air2_48">Mavic Air 2 · 48 MP</option><option value="air2_12">Mavic Air 2 · 12 MP</option><option value="mini2_12">Mini 2 · 12 MP</option></select></label>
+      <label class="campo"><span>Altura sobre o terreno <output id="oAltura"></output></span><input type="range" id="altura" min="30" max="490" step="5" value="120"></label>
+      <div class="dupla">
+        <label class="campo"><span>Frontal <output id="oFrontal"></output></span><input type="range" id="sobreFrontal" min="50" max="90" step="1" value="78"></label>
+        <label class="campo"><span>Lateral <output id="oLateral"></output></span><input type="range" id="sobreLateral" min="40" max="85" step="1" value="60"></label>
+      </div>
+      <label class="campo"><span>Velocidade <output id="oVel"></output></span><input type="range" id="velocidade" min="2" max="12" step="0.1" value="5.6"></label>
+      <div class="alterna"><span id="lAuto">Direção das linhas automática</span><span class="m-switch" id="autoDir" role="switch" tabindex="0" aria-checked="true" aria-labelledby="lAuto"></span></div>
+      <label class="campo" id="campoDir" hidden><span>Rumo das linhas <output id="oDir"></output></span><input type="range" id="direcao" min="0" max="179" step="1" value="90"></label>
+    </section>
+
+    <section class="sec">
+      <h2>Segurança</h2>
+      <label class="campo"><span>Voltar para casa com bateria em <output id="oRth"></output></span><input type="range" id="bateriaRTH" min="15" max="50" step="1" value="30"></label>
+      <label class="campo"><span>Se perder o sinal</span>
+        <select id="perdaSinal"><option value="rth">Voltar para casa</option><option value="pairar">Pairar no lugar</option><option value="pousar">Pousar no lugar</option></select></label>
+    </section>
+
+    <style>
+    .resultado{background:var(--principal);color:#fff;padding:18px}
+    .resultado h2{color:#c7d3e3}
+    .numeros{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 10px;margin:0 0 12px}
+    .numeros div b{display:block;font-size:24px;line-height:1.1;font-variant-numeric:tabular-nums}
+    .numeros div span{font-size:12.5px;color:#c7d3e3}
+    .numeros div.dest b{color:var(--destaque)}
+    .detalhes{margin:0;padding:0;list-style:none;font-size:13.5px;color:#dbe4ef;display:grid;gap:4px}
+    .detalhes li{display:flex;justify-content:space-between;gap:10px;border-top:1px solid #ffffff1f;padding-top:4px}
+    .detalhes li b{color:#fff;font-variant-numeric:tabular-nums;text-align:right}
+    .avisos{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+    .avisos li{background:#ffffff14;border-left:3px solid #ffb4a9;border-radius:8px;padding:8px 10px;font-size:13.5px}
+    .vazio{color:#c7d3e3;font-size:14px;margin:0}
+    </style>
+    <section class="sec resultado" aria-live="polite">
+      <h2>Resultado</h2>
+      <div id="res"><p class="vazio">O resultado aparece aqui assim que houver uma área.</p></div>
+    </section>
+
+    <section class="sec">
+      <h2>Mapa</h2>
+      <div class="alterna"><span id="lFotos">Mostrar pontos das fotos</span><span class="m-switch" id="verFotos" role="switch" tabindex="0" aria-checked="true" aria-labelledby="lFotos"></span></div>
+      <div id="secExportar">
+      <h2 style="margin-top:12px">Exportar</h2>
+      <div class="dupla">
+        <button class="btn forte m-ripple" id="bLitchiCsv" type="button" data-haptic="leve" disabled>Litchi (CSV)</button>
+        <button class="btn m-ripple" id="bLitchiKml" type="button" data-haptic="leve" disabled>Litchi (KML)</button>
+      </div>
+      <p class="status">Para o Litchi: importe no Mission Hub (flylitchi.com/hub). O CSV já leva altura, velocidade, câmera para baixo e foto por distância; o KML leva só os pontos e a altura. Planos com mais de 98 pontos saem em partes, na ordem do voo. Depois de importar, confira no Litchi: modo de direção, ação ao terminar e velocidade de cruzeiro.</p>
+      <div class="dupla">
+        <button class="btn m-ripple" id="bKml" type="button" data-haptic="leve" disabled>KML para QGIS</button>
+        <button class="btn m-ripple" id="bJson" type="button" data-haptic="leve" disabled>Arquivo do plano</button>
+      </div>
+      <p class="status">O arquivo do plano (.json) guarda a área e as configurações, para backup ou para abrir em outro aparelho.</p>
+      <button class="btn m-ripple" id="bCompartilhar" type="button" data-haptic="leve" hidden>Compartilhar os arquivos exportados</button>
+      <p class="status" id="stExport" aria-live="polite" hidden></p>
+      </div>
+    </section>
+
+    <section class="sec">
+      <p class="status" style="margin:0 0 10px">Privacidade: os planos e o rascunho atual (salvo sozinho a cada mudança) ficam só neste aparelho. Nada é enviado a servidores da Zenite. O mapa baixa as imagens de satélite da Esri; no app, o kit da DJI fala com os servidores da DJI (chave e zonas de voo restrito) e o app consulta o GitHub para saber se há versão nova. Os arquivos que você exporta saem do app: cuidado ao compartilhar. Não use CPF nem nome completo do proprietário no nome do plano. Na versão web, o site fica no GitHub Pages (que recebe o endereço IP de quem acessa) e as imagens de satélite já vistas ficam guardadas neste navegador até você apagar os dados.</p>
+      <button class="btn perigo m-ripple" id="bApagar" type="button">Apagar todos os dados deste aparelho</button>
+    </section>
+  </aside>
+</div>
+
+<style>
+.barra{position:fixed;z-index:1000;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:8px;padding:8px;border-radius:999px;background:color-mix(in srgb,var(--principal) 94%,transparent);box-shadow:0 10px 30px #0006;backdrop-filter:blur(8px)}
+.barra .btn{border-radius:999px;border:0;background:transparent;color:#fff;min-width:48px;min-height:48px}
+.barra .btn.forte{background:var(--destaque);color:var(--principal);padding:8px 22px;white-space:nowrap}
+body.m-sheet-open .barra{opacity:0;pointer-events:none}
+.barra{transition:opacity var(--m-base) var(--m-ease-out)}
+@media (min-width:900px){.barra{left:calc((100% - 400px) / 2)}}
+.lista{list-style:none;margin:0;padding:0 16px 24px;display:grid;gap:10px}
+.lista li{border:1px solid var(--linha);border-radius:14px;padding:12px;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center}
+.lista li b{display:block}
+.lista li small{color:var(--quieto)}
+.lista li.vazia{display:block;text-align:center;padding:20px 14px}
+.lista li.vazia p{margin:0 0 12px;color:var(--quieto)}
+.lista li.vazia .btn{width:100%}
+.passos{list-style:none;margin:0;padding:0 16px 24px;display:grid;gap:10px}
+.passos button{width:100%;text-align:left;display:grid;grid-template-columns:40px minmax(0,1fr);gap:4px 12px;align-items:center;border:1px solid var(--linha);border-radius:14px;padding:12px 14px;background:var(--bg);min-height:64px}
+.passos button svg{grid-row:span 2;width:28px;height:28px;color:var(--principal)}
+html.tema-escuro .passos button svg{color:var(--destaque)}
+@media (prefers-color-scheme:dark){html:not(.tema-sol) .passos button svg{color:var(--destaque)}}
+.passos b{font-size:16px}
+.passos small{color:var(--quieto);font-size:13.5px}
+.m-sheet .sub{margin:-6px 16px 14px;color:var(--quieto)}
+.m-sheet{background:var(--bg);max-height:80vh;overflow:auto}
+.m-sheet h2{margin:0;padding:0 16px 12px;font-size:18px}
+.vert{width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid var(--principal);box-shadow:0 1px 4px #0008}
+.ini{background:var(--destaque);color:var(--principal);font:700 12px/1 system-ui,sans-serif;border-radius:999px;padding:5px 8px;white-space:nowrap;box-shadow:0 1px 4px #0008;transform:translate(-50%,-140%);display:inline-block}
+.leaflet-container{font:inherit}
+</style>
+<nav class="barra" aria-label="Ações">
+  <button class="btn m-ripple" type="button" id="nImportar" data-haptic="leve" aria-label="Importar área" title="Importar área"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v3h16v-3"/></svg></button>
+  <button class="btn forte m-ripple" type="button" id="bSalvar" data-haptic="medio" disabled>Salvar plano</button>
+  <button class="btn m-ripple" type="button" id="nVoar" data-haptic="leve" hidden aria-label="Voar este plano" title="Voar">Voar</button>
+  <button class="btn m-ripple" type="button" id="nPlanos" data-haptic="leve" aria-label="Meus planos" title="Meus planos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
+</nav>
+
+<div class="m-sheet" id="folhaPlanos" role="dialog" aria-modal="true" aria-labelledby="tPlanos">
+  <div class="m-sheet-alca"></div>
+  <h2 id="tPlanos">Meus planos</h2>
+  <div style="padding:0 16px 12px"><button class="btn m-ripple" type="button" id="bNovo" data-haptic="leve" style="width:100%">Novo plano em branco</button></div>
+  <ul class="lista" id="lista" data-stagger></ul>
+</div>
+
+<div class="m-sheet" id="folhaSalvo" role="dialog" aria-modal="true" aria-labelledby="tSalvo">
+  <div class="m-sheet-alca"></div>
+  <h2 id="tSalvo">Plano salvo. E agora?</h2>
+  <p class="sub" id="psNome"></p>
+  <ul class="passos">
+    <li><button type="button" class="m-ripple" id="psExportar" data-haptic="leve"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 15V3m0 0-4 4m4-4 4 4M4 17v3h16v-3"/></svg><b>Exportar</b><small>Litchi (CSV ou KML), QGIS ou arquivo do plano</small></button></li>
+    <li><button type="button" class="m-ripple" id="psSat" data-haptic="leve"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3z"/><path d="M9 4v13M15 7v13"/></svg><b>Satélite para o campo</b><small id="psSatTxt"></small></button></li>
+    <li><button type="button" class="m-ripple" id="psVoar" data-haptic="leve"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="5" cy="5" r="2.5"/><circle cx="19" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M7 7l3 3m4 4 3 3M17 7l-3 3m-4 4-3 3"/><rect x="9.5" y="9.5" width="5" height="5" rx="1.5"/></svg><b>Voar com o app</b><small>Abre a tela de voo com este plano</small></button></li>
+  </ul>
+</div>
+
+<script src="lib/leaflet.js"></script>
+<script src="lib/jszip.min.js"></script>
+<script src="comum.js"></script>
+<script src="motion.js"></script>
+<script src="missao.js"></script>
+<script src="planejador.js"></script>
+<script src="exportar.js"></script>
+<style>
+body.em-voo{overflow:hidden}
+body.em-voo .app{display:block;height:100%}
+body.em-voo .painel,body.em-voo .barra{display:none}
+body.em-voo #mapa{position:fixed;inset:0;height:100%;z-index:1}
+body.em-voo .leaflet-top{top:200px}
+#telaVoo{position:fixed;inset:0;z-index:900;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between}
+#telaVoo[hidden]{display:none}
+#telaVoo>*{pointer-events:auto}
+.hud{background:color-mix(in srgb,var(--principal) 92%,transparent);color:#fff;padding:10px 12px 8px;box-shadow:0 6px 20px #0005}
+.hud-l1{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.hud-l1 b{flex:1;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pilula{font-size:12.5px;padding:4px 10px;border-radius:999px;background:#ffffff1f;white-space:nowrap}
+.pilula.ok{background:var(--destaque);color:var(--principal);font-weight:700}
+.sim{background:#ffb020;color:#2a1a00;font-weight:800}
+.dados{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.dados div{background:#ffffff12;border-radius:10px;padding:6px 8px}
+.dados div.ruim{background:#b4231840;outline:1px solid #ff8a80}
+.dados span{display:block;font-size:13px;color:#c7d3e3}
+.dados b{font-size:clamp(18px,5.4vw,26px);line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap}
+.prog{margin-top:8px;font-size:14.5px;color:#dbe4ef;font-weight:600}
+.trilho{height:6px;border-radius:3px;background:#ffffff26;overflow:hidden;margin-top:4px}
+.trilho i{display:block;height:100%;background:var(--destaque);transform-origin:left;transform:scaleX(0);transition:transform var(--m-base) var(--m-ease-out)}
+#vMsg{margin:6px 0 0;font-size:15.5px;font-weight:600;color:#ffe0a3;min-height:0}
+#vMotivo{margin:0;font-size:14.5px;color:var(--quieto);text-align:center}
+#vMotivo:empty{display:none}
+html.tema-sol .hud{background:#fff;color:#0B2545;box-shadow:0 4px 16px #0003}
+html.tema-sol .dados div{background:#eef2f7}
+html.tema-sol .dados span,html.tema-sol .prog{color:#2b3d54}
+html.tema-sol .dados div.ruim{background:#fde2df;outline-color:#b42318}
+html.tema-sol .pilula{background:#e3e9f1}
+html.tema-sol .trilho{background:#d6dee8}
+html.tema-sol .trilho i{background:#0B2545}
+html.tema-sol #vMsg{color:#8a4b00}
+#vMsg:empty{display:none}
+.aviso-alt{margin:6px 0 0;font-size:13px;color:#ffe0a3}
+.comandos{background:var(--bg);padding:12px 12px calc(12px + env(safe-area-inset-bottom));border-radius:18px 18px 0 0;box-shadow:0 -6px 24px #0004;display:grid;gap:8px}
+#bPrincipal{position:relative;overflow:hidden;min-height:60px;font-size:17px;border-radius:16px;background:var(--destaque);color:var(--principal);border:0;font-weight:800;touch-action:none}
+#bPrincipal::before{content:"";position:absolute;inset:0;background:#0B254533;transform:scaleX(0);transform-origin:left}
+#bPrincipal.segurando::before{transform:scaleX(1);transition:transform 1.5s linear}
+#bPrincipal.pausa{background:#ffb020;color:#2a1a00}
+#bPrincipal:disabled{opacity:.5}
+.linha3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.linha2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.drone-ic{transition:transform 300ms var(--m-ease-out)}
+.home-ic{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#fff;color:#0B2545;font:800 13px/1 system-ui;box-shadow:0 1px 4px #0008}
+#listaRegistro{list-style:none;margin:0;padding:0 16px 24px;font:12.5px/1.5 ui-monospace,monospace;color:var(--quieto)}
+</style>
+<section id="telaVoo" hidden aria-label="Voo">
+  <header class="hud">
+    <div class="hud-l1"><b id="vNome"></b><span class="pilula sim" id="vSim" hidden>SIMULADOR</span><span class="pilula" id="vConexao">Iniciando…</span></div>
+    <div class="dados">
+      <div id="cBat"><span>Bateria</span><b id="vBat">—</b></div>
+      <div id="cGps"><span>Satélites</span><b id="vGps">—</b></div>
+      <div><span>Altura</span><b id="vAlt">—</b></div>
+      <div><span>Velocidade</span><b id="vVel">—</b></div>
+    </div>
+    <div class="prog"><span id="vFotos">Sem plano</span><div class="trilho" id="vTrilho" role="progressbar" aria-label="Fotos tiradas" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="vBarra"></i></div></div>
+    <p id="vMsg" aria-live="assertive"></p>
+  </header>
+  <div class="comandos">
+    <button class="btn" id="bPrincipal" type="button" data-acao="iniciar" aria-describedby="vMotivo" disabled>Segure para iniciar</button>
+    <p id="vMotivo" aria-live="polite"></p>
+    <button class="btn" id="bRecomecar" type="button" hidden>Recomeçar do início</button>
+    <div class="linha2">
+      <button class="btn m-ripple" id="bCasa" type="button" data-haptic="medio">Voltar para casa</button>
+      <button class="btn m-ripple perigo" id="bPousar" type="button">Pousar</button>
+    </div>
+    <div class="linha3">
+      <button class="btn m-ripple" id="bSim" type="button" data-haptic="leve">Simulador</button>
+      <button class="btn m-ripple" id="bMapa" type="button" data-haptic="leve">Mapa offline</button>
+      <button class="btn m-ripple" id="bVooRegistro" type="button" data-haptic="leve">Registro</button>
+    </div>
+    <button class="btn m-ripple" id="bVooSair" type="button" data-haptic="leve">Voltar ao planejamento</button>
+  </div>
+</section>
+<div class="m-sheet" id="folhaRegistro" role="dialog" aria-modal="true" aria-labelledby="tReg">
+  <div class="m-sheet-alca"></div>
+  <h2 id="tReg">Registro do voo</h2>
+  <ul id="listaRegistro"></ul>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,3 @@
+Leaflet 1.9.4 (BSD-2-Clause) — https://leafletjs.com
+JSZip 3.10.1 (MIT ou GPLv3, usada sob MIT) — https://stuk.github.io/jszip
+Imagens de satélite: Esri World Imagery (Esri, Maxar, Earthstar Geographics)

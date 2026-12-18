@@ -1,0 +1,341 @@
+/* =====================================================================
+   motion.css — biblioteca de animação padrão dos apps do Vitor
+   (Zenite · CDV · Frutvasf · pessoais). Cole inteiro no <style> do app.
+   Personalize só as variáveis do :root (cores ficam com o app).
+   ===================================================================== */
+:root {
+  /* 14. Tempo certo — nem lento, nem instantâneo */
+  --m-instant: 60ms;    /* resposta ao toque (6) */
+  --m-fast: 140ms;      /* coisas usadas toda hora (18) */
+  --m-base: 240ms;      /* padrão: botões, toggles, cards */
+  --m-slow: 380ms;      /* telas, folhas, modais */
+  --m-stagger: 45ms;    /* atraso entre itens de lista (3) */
+
+  /* 9. Entrada e saída suaves — nunca "linear" */
+  --m-ease-out: cubic-bezier(.22, 1, .36, 1);     /* entra rápido, assenta devagar */
+  --m-ease-in: cubic-bezier(.55, 0, 1, .45);      /* sai acelerando */
+  --m-ease-inout: cubic-bezier(.65, 0, .35, 1);
+  /* 5. Efeito elástico — passa do ponto e volta */
+  --m-spring: cubic-bezier(.34, 1.56, .64, 1);
+
+  --m-accent: #22c55e;   /* cor do "Pronto!" — troque pela do app */
+  --m-accent-texto: #111; /* cor do ✓ sobre o accent (paleta.js calcula; #111 combina com o verde padrão) */
+  --m-depth-scale: .94;  /* 17. quanto a tela de trás recua */
+}
+
+/* ---------- 6. Resposta rápida + 8. Fitts ---------- */
+.m-press, button, [role="button"], .btn {
+  transition: transform var(--m-instant) var(--m-ease-out),
+              box-shadow var(--m-base) var(--m-ease-out),
+              background-color var(--m-fast) var(--m-ease-out);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;          /* tira o atraso de 300 ms no celular */
+}
+.m-press:active, button:active, [role="button"]:active, .btn:active {
+  transform: scale(.96);
+}
+.m-target { min-width: 48px; min-height: 48px; } /* alvo mínimo de dedo */
+
+/* ---------- 2. Origem do toque (ondinha que nasce do dedo) ---------- */
+.m-ripple { position: relative; overflow: hidden; isolation: isolate; }
+.m-ripple .m-ripple-dot {
+  position: absolute; left: var(--x); top: var(--y);
+  width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%;
+  background: currentColor; opacity: .25; pointer-events: none; z-index: -1;
+  animation: m-ripple var(--m-slow) var(--m-ease-out) forwards;
+}
+@keyframes m-ripple { to { transform: scale(40); opacity: 0; } }
+
+/* ---------- 3. Escalonamento + 9. entrada suave ---------- */
+[data-stagger] > * {
+  opacity: 0; transform: translateY(10px);
+  transition: opacity var(--m-base) var(--m-ease-out),
+              transform var(--m-base) var(--m-ease-out);
+  transition-delay: calc(var(--i, 0) * var(--m-stagger));
+}
+[data-stagger].m-in > * { opacity: 1; transform: none; }
+[data-stagger] > :is(.m-press, button, [role="button"], .btn):active { transform: scale(.96); }  /* toque continua respondendo dentro da lista */
+
+/* ---------- 5. Toggle elástico ---------- */
+.m-switch {
+  --w: 50px; --h: 30px; position: relative; display: inline-block;
+  width: var(--w); height: var(--h); border-radius: 99px; flex: none;
+  background: #9ca3af55; cursor: pointer;
+  transition: background-color var(--m-base) var(--m-ease-out);
+}
+.m-switch::after {
+  content: ""; position: absolute; top: 3px; left: 3px;
+  width: calc(var(--h) - 6px); height: calc(var(--h) - 6px); border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px #0004;
+  transition: transform var(--m-base) var(--m-spring), width var(--m-fast) var(--m-ease-out);
+}
+.m-switch:active::after { width: calc(var(--h) + 2px); }        /* 4. estica ao segurar */
+.m-switch[aria-checked="true"] { background: var(--m-accent); }
+.m-switch[aria-checked="true"]::after { transform: translateX(calc(var(--w) - var(--h))); }
+.m-switch[aria-checked="true"]:active::after { transform: translateX(calc(var(--w) - var(--h) - 8px)); }
+
+/* ---------- 1. Exagero (curtir / favoritar) ---------- */
+.m-pop { animation: m-pop var(--m-slow) var(--m-spring); }
+@keyframes m-pop { 0% { transform: scale(1) } 40% { transform: scale(1.35) } 100% { transform: scale(1) } }
+
+/* ---------- 4. Achatar e esticar (pulo / chegada) ---------- */
+.m-squash { animation: m-squash 420ms var(--m-ease-out); transform-origin: 50% 100%; }
+@keyframes m-squash {
+  0% { transform: scale(1, 1) } 25% { transform: scale(1.15, .85) }
+  50% { transform: scale(.92, 1.1) } 75% { transform: scale(1.04, .97) } 100% { transform: scale(1, 1) }
+}
+
+/* ---------- 7. Antecipação (recua antes de ir) ---------- */
+.m-anticip { animation: m-anticip var(--m-slow) var(--m-ease-inout); }
+@keyframes m-anticip { 0% { transform: none } 25% { transform: translateX(-6px) scale(.97) } 100% { transform: translateX(0) } }
+
+/* ---------- 13. Destaque do diferente (item novo / alterado) ---------- */
+.m-highlight { animation: m-highlight 1.6s var(--m-ease-out); }
+@keyframes m-highlight {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--m-accent) 60%, transparent); }
+  100% { box-shadow: 0 0 0 14px transparent; }
+}
+.m-badge-new { animation: m-pop var(--m-slow) var(--m-spring); }
+
+/* ---------- 16. Ação secundária (ícone que reage junto) ---------- */
+.m-wiggle { animation: m-wiggle 500ms var(--m-ease-out); }
+@keyframes m-wiggle { 0%,100% { transform: rotate(0) } 20% { transform: rotate(-12deg) } 40% { transform: rotate(10deg) } 60% { transform: rotate(-6deg) } 80% { transform: rotate(3deg) } }
+
+/* ---------- 17. Profundidade + 15. interrompível (folha/modal) ---------- */
+.m-app { transition: transform var(--m-slow) var(--m-ease-out), filter var(--m-slow) var(--m-ease-out), border-radius var(--m-slow); transform-origin: 50% 0; }
+body.m-sheet-open .m-app { transform: scale(var(--m-depth-scale)) translateY(8px); filter: brightness(.7); border-radius: 16px; overflow: hidden; }
+.m-backdrop {
+  position: fixed; inset: 0; background: #0007; opacity: 0; pointer-events: none; z-index: 900;
+  transition: opacity var(--m-slow) var(--m-ease-out);
+}
+body.m-sheet-open .m-backdrop { opacity: 1; pointer-events: auto; }
+.m-sheet {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 901; max-height: 88vh; overflow: auto;
+  border-radius: 20px 20px 0 0; transform: translateY(105%);
+  transition: transform var(--m-slow) var(--m-ease-out), visibility 0s linear var(--m-slow);  /* transição = pode ser interrompida */
+  visibility: hidden;                                    /* fechada: fora do Tab e do leitor de tela */
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.m-sheet.m-open { transform: translateY(0); visibility: visible; transition: transform var(--m-slow) var(--m-ease-out), visibility 0s; }
+.m-sheet.m-dragging { transition: none; }
+.m-sheet-alca, [data-sheet-alca], .m-sheet .grab, .fs-alca, .fs-topo { touch-action: none; }
+.m-sheet-alca { width: 40px; height: 5px; border-radius: 9px; background: #8884; margin: 6px auto 10px; }
+
+/* Modal central que nasce de onde tocou (2) */
+.m-modal {
+  position: fixed; left: 50%; top: 50%; z-index: 901; opacity: 0; pointer-events: none;
+  transform: translate(-50%, -50%) scale(.6); transform-origin: var(--ox, 50%) var(--oy, 50%);
+  transition: transform var(--m-slow) var(--m-spring), opacity var(--m-base) var(--m-ease-out);
+}
+.m-modal { visibility: hidden; }
+.m-modal.m-open { opacity: 1; pointer-events: auto; transform: translate(-50%, -50%) scale(1); visibility: visible; }
+
+/* ---------- 11. Continuidade (troca de tela / aba) ---------- */
+.m-view { animation: m-view-in var(--m-slow) var(--m-ease-out); }
+@keyframes m-view-in { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+.m-view-back { animation: m-view-back var(--m-slow) var(--m-ease-out); }
+@keyframes m-view-back { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--m-slow); }
+
+/* ---------- 19. Pico e fim (terminar numa vitória) ---------- */
+.m-success {
+  position: fixed; left: 50%; top: 42%; z-index: 999; pointer-events: none;
+  display: flex; align-items: center; gap: 10px; padding: 14px 22px; border-radius: 99px;
+  background: #111c; color: #fff; font-weight: 700; font-size: 18px; backdrop-filter: blur(8px); white-space: nowrap;
+  transform: translate(-50%, -50%) scale(.5); opacity: 0;
+  transition: transform var(--m-slow) var(--m-spring), opacity var(--m-base) var(--m-ease-out);
+}
+.m-success.m-open { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+.m-success svg { width: 30px; height: 30px; flex: none; }
+.m-success circle { fill: var(--m-accent); transform-origin: center; animation: m-pop var(--m-slow) var(--m-spring); }
+.m-success path { stroke: var(--m-accent-texto, #fff); stroke-width: 3.2; fill: none; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 24; stroke-dashoffset: 24; animation: m-draw 320ms 160ms var(--m-ease-out) forwards; }
+@keyframes m-draw { to { stroke-dashoffset: 0; } }
+.m-confetti { position: fixed; width: 7px; height: 7px; border-radius: 2px; z-index: 998; pointer-events: none; }
+
+
+/* toasts/avisos do app devem ficar acima do fundo escuro: z-index ≥ 995 */
+/* ---------- Puxar para atualizar ---------- */
+.m-ptr { position: fixed; left: 50%; top: env(safe-area-inset-top, 0px); z-index: 950; width: 40px; height: 40px; border-radius: 50%;
+  background: #fff; box-shadow: 0 4px 14px #0003; display: grid; place-items: center; opacity: 0; pointer-events: none;
+  transform: translate(-50%, -50px); transition: transform var(--m-base) var(--m-spring), opacity var(--m-fast); }
+.m-ptr.m-ptr-ativo { transition: none; }
+.m-ptr svg { width: 22px; height: 22px; fill: none; stroke: #555; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.m-ptr.m-ptr-pronto svg, .m-ptr.m-ptr-girando svg { stroke: #18230F; }
+.m-ptr.m-ptr-pronto { box-shadow: 0 0 0 3px var(--m-accent), 0 4px 14px #0003; }
+.m-ptr.m-ptr-girando svg { animation: m-girar .7s linear infinite; }
+@keyframes m-girar { to { transform: rotate(360deg); } }
+
+/* ---------- Tela de conquista (pico e fim) ---------- */
+.m-conquista { position: fixed; inset: 0; z-index: 990; display: grid; place-items: center; padding: 20px;
+  background: #0009; backdrop-filter: blur(6px); opacity: 0; transition: opacity var(--m-base) var(--m-ease-out); }
+.m-conquista.m-open { opacity: 1; }
+.m-conquista-card { width: min(380px, 100%); background: #fff; color: #18230F; border-radius: 24px; padding: 28px 22px 20px;
+  text-align: center; box-shadow: 0 24px 60px #0005; transform: scale(.7) translateY(30px);
+  transition: transform var(--m-slow) var(--m-spring); }
+.m-conquista.m-open .m-conquista-card { transform: none; }
+.m-conquista-ok { width: 72px; height: 72px; margin: 0 auto 10px; display: block; }
+.m-conquista-ok circle { fill: var(--m-accent); transform-origin: center; animation: m-pop var(--m-slow) var(--m-spring); }
+.m-conquista-ok path { stroke: var(--m-accent-texto, #fff); stroke-width: 3; fill: none; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 24; stroke-dashoffset: 24; animation: m-draw 380ms 220ms var(--m-ease-out) forwards; }
+.m-conquista-card h2 { margin: 4px 0 2px; font-size: 22px; }
+.m-conquista-sub { margin: 0 0 6px; color: #5A6650; font-size: 14px; overflow-wrap: anywhere; }
+.m-conquista-itens { display: flex; justify-content: center; gap: 10px; margin: 16px 0 6px; }
+.m-conquista-item { flex: 1; min-width: 0; background: #F3F5EE; border-radius: 14px; padding: 10px 6px;
+  opacity: 0; transform: translateY(10px); animation: m-item-in var(--m-base) var(--m-ease-out) forwards;
+  animation-delay: calc(300ms + var(--i, 0) * 90ms); }
+@keyframes m-item-in { to { opacity: 1; transform: none; } }
+.m-conquista-item b { display: block; font-size: 24px; line-height: 1.1; }
+.m-conquista-item span { font-size: 12px; color: #5A6650; }
+.m-conquista-btn { margin-top: 14px; width: 100%; min-height: 48px; border: 0; border-radius: 14px; font-size: 16px; font-weight: 700;
+  background: #18230F; color: #fff; cursor: pointer; }
+
+/* ---------- Pedido de avaliação ---------- */
+.m-avaliar { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 980; width: min(360px, calc(100% - 24px));
+  background: #fff; color: #18230F; border-radius: 18px; padding: 14px 16px; box-shadow: 0 12px 34px #0004; text-align: center;
+  transform: translate(-50%, 140%); transition: transform var(--m-slow) var(--m-spring); }
+.m-avaliar.m-open { transform: translate(-50%, 0); }
+.m-avaliar p { margin: 0 0 6px; font-weight: 700; }
+.m-avaliar-notas button { font-size: 30px; background: none; border: 0; color: #F2B705; -webkit-text-stroke: 1.2px #7A5A00; cursor: pointer; min-width: 44px; min-height: 44px; }
+.m-avaliar-x { background: none; border: 0; color: #666; font-size: 13px; cursor: pointer; min-height: 36px; }
+
+
+/* =========== Barras de menu (references/navegacao.md) =========== */
+/* 2. Pílula flutuante: some a borda reta e solta a barra do fundo */
+.m-nav { transition: transform var(--m-base) var(--m-spring), padding var(--m-base) var(--m-ease-out), opacity var(--m-fast); }
+.m-nav.m-nav-pilula { position: fixed; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); border-radius: 22px;
+  box-shadow: 0 10px 30px #0003; backdrop-filter: blur(10px); }
+.m-nav :is(button, a) { position: relative; transition: color var(--m-fast), background-color var(--m-base) var(--m-ease-out); }
+.m-nav :is(.on, .ativo, [aria-current="page"]) { background: rgba(128,128,128,.18); background: color-mix(in srgb, var(--m-accent) 16%, transparent); border-radius: 99px; }
+/* 1. Encolhe ao rolar para baixo (volta ao rolar para cima ou ao tocar) */
+.m-nav.m-nav-encolhida { transform: translateY(4px) scale(.96); opacity: .96; }
+.m-nav.m-nav-encolhida :is(button, a):not(.on):not(.ativo):not([aria-current="page"]) > span { opacity: 0; max-width: 0; }
+.m-nav :is(button, a) > span { display: inline-block; max-width: 8em; overflow: hidden; white-space: nowrap; transition: opacity var(--m-fast), max-width var(--m-base) var(--m-ease-out); }
+/* 5. Ícone que anima ao tocar */
+.m-nav-pulo { animation: m-nav-pulo 420ms var(--m-spring); }
+@keyframes m-nav-pulo { 0% { transform: none } 35% { transform: translateY(-5px) scale(1.18) } 100% { transform: none } }
+/* 9. Título que encolhe */
+.m-titulo { transform-origin: left center; transition: transform var(--m-base) var(--m-ease-out); }
+.m-titulo.m-titulo-compacto { transform: scale(.74); }
+/* 3. Botão que cresce e vira menu */
+.m-fab { position: fixed; right: 16px; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 60; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.m-fab-btn { width: 56px; height: 56px; border-radius: 50%; border: 0; font-size: 28px; background: var(--m-accent); color: var(--m-accent-texto, #fff);
+  box-shadow: 0 8px 22px #0004; cursor: pointer; transition: transform var(--m-base) var(--m-spring); }
+.m-fab.m-aberto .m-fab-btn { transform: rotate(45deg); }
+.m-fab-menu { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
+.m-fab-menu > * { visibility: hidden; opacity: 0; transform: translateY(12px) scale(.9); transform-origin: right bottom;
+  transition: opacity var(--m-fast) var(--m-ease-out), transform var(--m-base) var(--m-spring), visibility 0s linear var(--m-base); transition-delay: calc(var(--i, 0) * 35ms), calc(var(--i, 0) * 35ms), var(--m-base); }
+.m-fab.m-aberto .m-fab-menu { pointer-events: auto; }
+.m-fab.m-aberto .m-fab-menu > * { visibility: visible; opacity: 1; transform: none; transition-delay: calc(var(--i, 0) * 35ms), calc(var(--i, 0) * 35ms), 0s; }
+.m-segurar { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+
+/* ---------- Skeleton de carregamento (continuidade enquanto espera) ---------- */
+.m-skeleton { background: linear-gradient(90deg, #8881 25%, #8883 50%, #8881 75%); background-size: 200% 100%;
+  animation: m-shimmer 1.2s linear infinite; border-radius: 8px; color: transparent !important; }
+@keyframes m-shimmer { to { background-position: -200% 0; } }
+
+/* ---------- Acessibilidade: "reduzir movimento" do celular ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important; animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important; transition-delay: 0ms !important;
+  }
+  body.m-sheet-open .m-app { transform: none; }
+}
+
+/* =====================================================================
+   RECEITAS (adaptadas do Video ShotCraft) — par das funções R1–R16 do motion.js
+   Exceções conscientes à regra "só transform/opacity": traço de SVG (contorno, anel),
+   recorte circular do tema, largura da roleta e um desfoque curto na entrada de título.
+   ===================================================================== */
+[hidden] { display: none !important; }   /* filtrar esconde com hidden mesmo em cartões com display:flex */
+.m-so-leitor { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+
+/* R1 controle segmentado */
+.m-seg { position: relative; display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(0,0,0,.06); isolation: isolate; }
+.m-seg > button, .m-seg > [role=tab] { position: relative; z-index: 1; border: 0; background: none; border-radius: 999px; padding: 8px 14px; font: inherit; font-weight: 600; color: inherit; opacity: .7; cursor: pointer; min-height: 40px; display: inline-flex; align-items: center; gap: 6px; }
+.m-seg > .m-ativo, .m-seg > [aria-selected="true"] { opacity: 1; }
+.m-seg-polegar { position: absolute; z-index: 0; top: 3px; bottom: 3px; left: 0; border-radius: 999px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.12), 0 4px 12px rgba(0,0,0,.08); pointer-events: none; }
+
+/* R2 tema: só o círculo, sem o esmaecimento padrão por baixo */
+.m-tema-trocando::view-transition-old(root), .m-tema-trocando::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+/* R4 pílulas */
+.m-pilula { display: inline-flex; align-items: center; gap: 4px; padding: 4px 4px 4px 10px; border-radius: 999px; background: rgba(0,0,0,.07); font-size: 13px; font-weight: 600; margin: 0 6px 6px 0; max-width: 100%; }
+.m-pilula > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-pilula-x { border: 0; background: none; width: 28px; height: 28px; border-radius: 50%; cursor: pointer; font-size: 16px; line-height: 1; color: inherit; opacity: .6; flex: none; }
+.m-pilula-x:hover, .m-pilula-x:focus-visible { opacity: 1; background: rgba(0,0,0,.08); }
+.m-pilula-nasce { animation: m-pilula-nasce var(--m-base) var(--m-spring); }
+@keyframes m-pilula-nasce { from { transform: scale(.4); opacity: 0; } }
+
+/* R5 anel */
+.m-anel { transform: rotate(-90deg); }
+.m-anel circle { fill: none; stroke-width: 3.2; }
+.m-anel-fundo { stroke: rgba(0,0,0,.08); }
+.m-anel-valor { stroke: var(--m-accent); stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; }
+
+/* R6 contorno à mão */
+.m-contorno { position: absolute; z-index: 9990; pointer-events: none; overflow: visible; }
+.m-contorno rect { fill: none; stroke: var(--m-accent); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; filter: drop-shadow(0 1px 1px rgba(0,0,0,.2)); }
+
+/* R7 brilho */
+.m-brilho, .m-brilho-auto { position: relative; overflow: hidden; isolation: isolate; }
+.m-brilho::after, .m-brilho-auto::after { content: ""; position: absolute; top: -20%; bottom: -20%; left: -60%; width: 45%; transform: translateX(0) skewX(-20deg); background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent); opacity: 0; pointer-events: none; }
+.m-brilho-passa::after { animation: m-brilho-1 900ms var(--m-ease-inout); }
+.m-brilho-auto::after { animation: m-brilho 6s var(--m-ease-inout) 1.5s infinite; }
+@keyframes m-brilho-1 { from { opacity: 1; transform: translateX(0) skewX(-20deg); } to { opacity: 1; transform: translateX(420%) skewX(-20deg); } }
+@keyframes m-brilho { 0% { opacity: 1; transform: translateX(0) skewX(-20deg); } 15% { opacity: 1; transform: translateX(420%) skewX(-20deg); } 15.01%, 100% { opacity: 0; } }
+
+/* R8 palavras (desfoque curto: só na entrada, 1 vez por título) */
+.m-palavra { display: inline-block; animation: m-palavra 600ms var(--m-ease-out) both; }
+@keyframes m-palavra { from { opacity: 0; transform: translateY(.38em); filter: blur(6px); } }
+
+/* R9 marca-texto */
+.m-marca { background: none; color: inherit; position: relative; isolation: isolate; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.m-marca::after { content: ""; position: absolute; left: -.08em; right: -.08em; bottom: .02em; height: .38em; z-index: -1; border-radius: .2em .5em .3em .6em;
+  background: var(--m-marca, rgba(221,107,11,.35)); background: var(--m-marca, color-mix(in srgb, var(--m-accent) 40%, transparent));
+  transform: scaleX(0) rotate(-1deg); transform-origin: left center; transition: transform var(--m-slow) var(--m-ease-out) 160ms; }
+.m-marca-on::after { transform: scaleX(1) rotate(-1deg); }
+
+/* R10 roleta */
+.m-roleta { position: relative; display: inline-block; vertical-align: bottom; overflow: hidden; white-space: nowrap; }
+.m-roleta-item { display: inline-block; }
+
+/* R11 chamar atenção */
+.m-chamar { animation: m-chamar 900ms var(--m-ease-out); transform-origin: 50% 100%; }
+@keyframes m-chamar {
+  0% { transform: none; } 14% { transform: translateY(-6px); } 24% { transform: scale(1.12, .88); }
+  44% { transform: translateY(-11px); } 58% { transform: scale(1.16, .84); } 70% { transform: scale(.96, 1.04); } 100% { transform: none; }
+}
+
+/* R12 pousar (a linha de luz abre do centro com scaleX) */
+.m-pousa { position: relative; animation: m-pousa 420ms var(--m-spring); }
+.m-pousa::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--m-accent); border-radius: 2px; transform: scaleX(0); opacity: 0; animation: m-pousa-linha 700ms var(--m-ease-out) 260ms forwards; }
+@keyframes m-pousa { from { opacity: 0; transform: translateY(-18px) scale(1.02); } }
+@keyframes m-pousa-linha { 0% { transform: scaleX(0); opacity: 1; } 60% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1); opacity: 0; } }
+
+/* R13 preencher */
+.m-preenche { animation: m-preenche 420ms var(--m-ease-out) both; }
+.m-preenche-pop { animation: m-preenche-pop 380ms var(--m-spring) both; }
+@keyframes m-preenche { from { opacity: 0; transform: translateY(12px); } }
+@keyframes m-preenche-pop { from { opacity: 0; transform: scale(.5); } }
+
+/* R14 erguer (transição de ida e de volta; --m-arrasto para quem move o cartão com o dedo) */
+.m-ergue { transform: var(--m-arrasto, translate(0,0)); transition: transform var(--m-base) var(--m-ease-out), box-shadow var(--m-base) var(--m-ease-out); }
+.m-ergue.m-erguido { transform: var(--m-arrasto, translate(0,0)) translateY(-4px) scale(1.02) rotate(-.6deg); box-shadow: 0 18px 36px rgba(0,0,0,.18), 0 4px 10px rgba(0,0,0,.08) !important; z-index: 5; }
+
+/* R15 escolha única */
+.m-chips [role=radio] { transition: background-color var(--m-fast) var(--m-ease-out), color var(--m-fast) var(--m-ease-out), opacity var(--m-base) var(--m-ease-out), transform var(--m-instant) var(--m-ease-out); }
+.m-chips [role=radio][aria-checked="true"] { background: var(--m-chip-on, #111); color: var(--m-chip-on-texto, #fff); }
+.m-chips [role=radio][aria-checked="true"]::before { content: "✓ "; content: "✓ " / ""; }
+.m-chips-escolhido [role=radio][aria-checked="false"] { opacity: .55; }
+.m-chip-afunda { animation: m-chip-afunda 300ms var(--m-ease-out); }
+@keyframes m-chip-afunda { 0% { transform: scale(.94); } 55% { transform: scale(1.04); } 100% { transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .m-palavra, .m-pilula-nasce, .m-chamar, .m-pousa, .m-pousa::after, .m-preenche, .m-preenche-pop, .m-chip-afunda { animation: none !important; }
+  .m-brilho::after, .m-brilho-auto::after { display: none; }
+  .m-marca::after { transition: none; }
+  .m-ergue, .m-ergue.m-erguido { transition: none; }
+  .m-ergue.m-erguido { transform: var(--m-arrasto, translate(0,0)); }
+}
