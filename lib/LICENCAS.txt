@@ -1,3 +1,6 @@
 Leaflet 1.9.4 (BSD-2-Clause) — https://leafletjs.com
 JSZip 3.10.1 (MIT ou GPLv3, usada sob MIT) — https://stuk.github.io/jszip
 Imagens de satélite: Esri World Imagery (Esri, Maxar, Earthstar Geographics)
+
+Firebase JavaScript SDK 10.14.1 (firebase-app-compat.js, firebase-auth-compat.js, firebase-firestore-compat.js)
+Copyright Google LLC. Licença Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

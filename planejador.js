@@ -295,9 +295,12 @@
     if (!resultado || resultado.erro) return;
     if (!plano.nome.trim()) { plano.nome = 'Plano ' + new Date().toLocaleDateString('pt-BR'); $('nome').value = plano.nome; }
     const arq = paraArquivo(); plano.criado = arq.criado;
+    const ant = todos().find(p => p && p.id === arq.id), nuvem = window.ZVNuvem && ZVNuvem.uid();
+    if (nuvem) arq.dono = nuvem; else if (ant && ant.dono) arq.dono = ant.dono;   // conta Google dona do plano (sincronização)
     const lista = todos().filter(p => p.id !== arq.id); lista.unshift(arq);
-    if (!gravar(CHAVE, lista.slice(0, 200))) { Motion.erro($('bSalvar')); $('stArea').textContent = 'Não consegui salvar neste aparelho. Use "Arquivo do plano" para guardar.'; return; }
+    if (!gravar(CHAVE, lista.slice(0, 500))) { Motion.erro($('bSalvar')); $('stArea').textContent = 'Não consegui salvar neste aparelho. Use "Arquivo do plano" para guardar.'; return; }
     const primeira = !plano.salvoUmaVez; plano.salvoUmaVez = true; guardarRascunho();
+    try { window.ZVNuvem && ZVNuvem.mudou(); } catch (e) {}
     const baixando = baixarSatelite();
     if (primeira) {
       Motion.conquista({ titulo: 'Plano pronto para voar', subtitulo: plano.nome,
@@ -334,27 +337,37 @@
     const l = todos();
     if (!l.length) {
       const li = document.createElement('li'); li.className = 'vazia';
-      const t = document.createElement('p'); t.textContent = 'Nenhum plano salvo ainda. Os planos ficam neste aparelho até você excluir.';
+      const t = document.createElement('p'); t.textContent = (window.ZVNuvem && ZVNuvem.uid()) ? 'Nenhum plano salvo nesta conta ainda.' : 'Nenhum plano salvo ainda. Os planos ficam neste aparelho até você excluir. Para ver os mesmos planos no PC e no celular, entre na sua conta (botão de pessoa no topo).';
       const b = document.createElement('button'); b.type = 'button'; b.className = 'btn forte m-ripple'; b.dataset.haptic = 'leve'; b.textContent = 'Importar a área do primeiro plano';
       b.addEventListener('click', () => { Motion.closeSheet(); novoPlano(); abrirArquivo(); });
       li.append(t, b); ul.append(li);
     }
     l.forEach(p => {
       const v = validarPlano(p); if (!v) return;
+      const dono = typeof p.dono === 'string' ? p.dono : '';
       const li = document.createElement('li');
       const t = document.createElement('div'); const b = document.createElement('b'); b.textContent = v.nome || 'Plano sem nome';
       const s = document.createElement('small'); const d = v.atualizado ? new Date(v.atualizado) : null;
       s.textContent = (d && !isNaN(d) ? 'Atualizado em ' + d.toLocaleDateString('pt-BR') : '') + (prontoOffline(v) ? ' · Pronto offline' : '');
       t.append(b, s);
+      const sat = (window.AndroidBridge && window.AndroidBridge.baixarMapa && !prontoOffline(v)) ? document.createElement('button') : null;
+      if (sat) {   // plano que chegou de outro aparelho: o satélite ainda não está neste celular
+        sat.type = 'button'; sat.className = 'btn m-ripple'; sat.textContent = 'Baixar satélite'; sat.dataset.haptic = 'leve';
+        sat.setAttribute('aria-label', 'Baixar o satélite de ' + (v.nome || 'plano') + ' para usar sem internet');
+        sat.addEventListener('click', () => { Motion.closeSheet(); abrir(v); setTimeout(() => { if (!baixarSatelite()) { const st = $('stSat'); st.hidden = false; if (!st.textContent) st.textContent = 'Conecte à internet para baixar o satélite deste plano.'; } $('stSat').scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 250); });
+      }
       const ab = document.createElement('button'); ab.type = 'button'; ab.className = 'btn m-ripple'; ab.textContent = 'Abrir'; ab.dataset.haptic = 'leve'; ab.setAttribute('aria-label', 'Abrir ' + (v.nome || 'plano'));
       ab.addEventListener('click', () => { Motion.closeSheet(); abrir(v); });
       const ex = document.createElement('button'); ex.type = 'button'; ex.className = 'btn perigo'; ex.textContent = 'Excluir'; ex.setAttribute('aria-label', 'Excluir ' + (v.nome || 'plano'));
       ex.addEventListener('click', () => {
         if (ex.dataset.conf !== '1') { ex.dataset.conf = '1'; ex.textContent = 'Confirmar'; Motion.wiggle(ex); Motion.haptic('medio'); setTimeout(() => { if (ex.isConnected) { ex.dataset.conf = ''; ex.textContent = 'Excluir'; } }, 4000); return; }
         gravar(CHAVE, todos().filter(x => x.id !== v.id));
-        const o = ler(OFF) || {}; delete o[v.id]; gravar(OFF, o); montarLista();
+        const o = ler(OFF) || {}; delete o[v.id]; gravar(OFF, o);
+        try { window.ZVNuvem && ZVNuvem.excluido(v.id, dono); } catch (e) {}   // some também dos outros aparelhos da conta
+        montarLista();
       });
-      li.append(t, ab, ex); ul.append(li);
+      if (sat) li.append(t, sat, ab, ex); else li.append(t, ab, ex);
+      ul.append(li);
     });
     Motion.stagger(ul);
   }
@@ -367,6 +380,8 @@
   $('bApagar').addEventListener('click', () => {
     const b = $('bApagar');
     if (b.dataset.conf !== '1') { b.dataset.conf = '1'; b.textContent = 'Toque de novo para apagar tudo'; Motion.wiggle(b); return; }
+    try { window.ZVNuvem && ZVNuvem.sair(true); } catch (e) {}   // sai da conta; os planos dela continuam na nuvem
+    try { localStorage.removeItem('zenite-voo-excluir-v1'); } catch (e) {}
     try { localStorage.removeItem(CHAVE); localStorage.removeItem(RASC); localStorage.removeItem(OFF); } catch (e) {}
     try { window.AndroidBridge && window.AndroidBridge.limparMapa && window.AndroidBridge.limparMapa(); } catch (e) {}
     try { if (window.caches) caches.delete('zv-mapa-v1'); } catch (e) {}   // planejador na web: satélite guardado
@@ -383,7 +398,17 @@
     pronto: () => !!(resultado && !resultado.erro),
     arquivo: paraArquivo,
     parametros: lerParams,
-    abrirPlano: o => { const v = validarPlano(o); if (v) abrir(v); return !!v; }
+    abrirPlano: o => { const v = validarPlano(o); if (v) abrir(v); return !!v; },
+    // Usados pela sincronização com a conta Google (nuvem.js)
+    lerPlanos: todos,
+    gravarPlanos: l => gravar(CHAVE, l.slice(0, 500)),
+    validarPlano,
+    paraGuardar: (v, dono) => ({ formato: 'zenite-voo-plano', versao: 1, id: v.id, nome: v.nome || 'Plano sem nome', criado: v.criado, atualizado: v.atualizado, area: v.area, parametros: v.parametros, dono }),
+    paraNuvem: p => ({ formato: 'zenite-voo-plano', versao: 1, id: p.id, nome: p.nome, criado: p.criado, atualizado: p.atualizado, area: p.area, parametros: p.parametros }),
+    removerOffline: id => { const o = ler(OFF) || {}; if (o[id]) { delete o[id]; gravar(OFF, o); } },
+    redesenharLista: () => { if ($('folhaPlanos').classList.contains('m-open')) montarLista(); },
+    planoAberto: () => plano.id,
+    novoPlano: () => { novoPlano(); guardarRascunho(); }
   });
 
   /* ---------- início ---------- */

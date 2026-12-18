@@ -7,7 +7,7 @@
 <meta name="claude:search" content="Planejador de voos de mapeamento com drone em grade para ortomosaico. Importa a área em KML, calcula linhas, fotos, sobreposição e baterias sobre imagem de satélite e exporta o plano.">
 <meta name="description" content="Planejador de mapeamento com drone da Zenite: área, linhas de voo, fotos e baterias.">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://server.arcgisonline.com; connect-src 'self' blob:; font-src 'self'; base-uri 'none'; form-action 'none'; manifest-src 'self'; worker-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://server.arcgisonline.com; connect-src 'self' blob: https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; font-src 'self'; base-uri 'none'; form-action 'none'; manifest-src 'self'; worker-src 'self'">
 <meta name="theme-color" content="#0B2545">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230B2545'/%3E%3Cpath d='M9 10h14L9 22h14' stroke='%23BDF224' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="lib/leaflet.css">
@@ -50,10 +50,13 @@ button{cursor:pointer}
 
   <style>
   .topo{position:sticky;top:0;z-index:5;background:var(--principal);color:#fff;padding:14px 18px 12px;display:flex;align-items:center;gap:12px}
-  .marca{display:flex;align-items:center;gap:10px;flex:1}
+  .marca{display:flex;align-items:center;gap:10px;flex:1;min-width:0}
+  .marca>div{min-width:0}
+  .marca b{white-space:nowrap}
   .marca svg{width:34px;height:34px;flex:none}
   .marca b{font-size:18px;letter-spacing:.2px}
-  .marca small{display:block;color:#c7d3e3;font-size:12.5px;font-weight:400}
+  .marca small{display:block;color:#c7d3e3;font-size:12.5px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .topo{gap:8px}
   .btn{border:1px solid var(--linha);background:var(--bg);border-radius:12px;min-height:48px;padding:8px 14px;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:600}
   .btn:active{transform:scale(.96)}
   .btn svg{width:18px;height:18px;flex:none}
@@ -90,6 +93,14 @@ button{cursor:pointer}
   @media (prefers-color-scheme:dark){html:not(.tema-sol) .tipo[aria-checked=true]{border-color:var(--destaque)}}
   .resultado .btn.claro{color:#fff}
   .m-switch{flex:none}
+  #bConta{position:relative}
+  #bConta .ponto{position:absolute;top:8px;right:8px;width:9px;height:9px;border-radius:50%;background:transparent;transition:background .3s}
+  #bConta.conectado .ponto{background:var(--destaque)}
+  #bConta.alerta .ponto{background:#ff6b6b}
+  #folhaConta .corpo{padding:0 16px 16px;display:flex;flex-direction:column;gap:10px}
+  #folhaConta .corpo p{margin:0}
+  #cEmail{font-weight:600}
+  #cMsg{color:var(--perigo)}
   </style>
   <aside class="painel" id="painel">
     <header class="topo">
@@ -98,6 +109,7 @@ button{cursor:pointer}
         <div><b>Zenite Voo</b><small>Planejador de mapeamento</small></div>
       </div>
       <button class="btn claro icone m-ripple" id="bTema" type="button" data-haptic="leve" aria-label="Tema automático. Toque para trocar."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+      <button class="btn claro icone m-ripple" id="bConta" type="button" data-haptic="leve" aria-haspopup="dialog" aria-label="Conta e sincronização"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><i class="ponto" aria-hidden="true"></i></button>
       <button class="btn claro m-ripple" id="bPlanos" type="button" data-haptic="leve" aria-haspopup="dialog">Meus planos</button>
     </header>
 
@@ -186,7 +198,7 @@ button{cursor:pointer}
     </section>
 
     <section class="sec">
-      <p class="status" style="margin:0 0 10px">Privacidade: os planos e o rascunho atual (salvo sozinho a cada mudança) ficam só neste aparelho. Nada é enviado a servidores da Zenite. O mapa baixa as imagens de satélite da Esri; no app, o kit da DJI fala com os servidores da DJI (chave e zonas de voo restrito) e o app consulta o GitHub para saber se há versão nova. Os arquivos que você exporta saem do app: cuidado ao compartilhar. Não use CPF nem nome completo do proprietário no nome do plano. Na versão web, o site fica no GitHub Pages (que recebe o endereço IP de quem acessa) e as imagens de satélite já vistas ficam guardadas neste navegador até você apagar os dados.</p>
+      <p class="status" style="margin:0 0 10px">Privacidade: os planos e o rascunho atual (salvo sozinho a cada mudança) ficam neste aparelho. Se você entrar com a sua conta Google, os planos salvos também ficam guardados no Firebase (serviço do Google; banco de dados em São Paulo, mas o Google pode processar dados fora do Brasil), separados por conta, e é isso que faz eles aparecerem no PC e no celular. Nenhuma outra conta do app lê os seus planos; quem administra o projeto Firebase pela Zenite consegue vê-los pelo painel do Firebase. O login do Google guarda no Firebase o seu nome, e-mail, foto e as datas de acesso; o app usa o e-mail para conferir se a conta está liberada. Os planos ficam na nuvem até você excluir; "Apagar meus planos da nuvem" (no botão de conta) apaga todos, restando só um registro sem conteúdo de que o plano foi excluído. Para apagar a conta do login ou pedir outros direitos da LGPD, escreva para zenitetopnz@gmail.com. Ao sair da conta, os planos dela saem deste aparelho e continuam na conta. Sem entrar na conta, nada sai do aparelho. O mapa baixa as imagens de satélite da Esri; no app, o kit da DJI fala com os servidores da DJI (chave e zonas de voo restrito) e o app consulta o GitHub para saber se há versão nova. Os arquivos que você exporta saem do app: cuidado ao compartilhar. Não use CPF nem nome completo do proprietário no nome do plano. Na versão web, o site fica no GitHub Pages (que recebe o endereço IP de quem acessa) e as imagens de satélite já vistas ficam guardadas neste navegador até você apagar os dados.</p>
       <button class="btn perigo m-ripple" id="bApagar" type="button">Apagar todos os dados deste aparelho</button>
     </section>
   </aside>
@@ -234,6 +246,20 @@ html.tema-escuro .passos button svg{color:var(--destaque)}
   <ul class="lista" id="lista" data-stagger></ul>
 </div>
 
+<div class="m-sheet" id="folhaConta" role="dialog" aria-modal="true" aria-labelledby="tConta">
+  <div class="m-sheet-alca"></div>
+  <h2 id="tConta">Conta e sincronização</h2>
+  <div class="corpo">
+    <p id="cEmail" hidden></p>
+    <p class="status" id="cTexto" aria-live="polite"></p>
+    <p class="status" id="cMsg" role="alert" hidden></p>
+    <button class="btn forte m-ripple" type="button" id="cEntrar" data-haptic="leve" hidden>Entrar com Google</button>
+    <button class="btn perigo" type="button" id="cSair" hidden>Sair desta conta</button>
+    <button class="btn perigo" type="button" id="cApagar" hidden>Apagar meus planos da nuvem</button>
+    <p class="status">Ao sair, os planos desta conta saem deste aparelho e continuam guardados na conta.</p>
+  </div>
+</div>
+
 <div class="m-sheet" id="folhaSalvo" role="dialog" aria-modal="true" aria-labelledby="tSalvo">
   <div class="m-sheet-alca"></div>
   <h2 id="tSalvo">Plano salvo. E agora?</h2>
@@ -247,9 +273,14 @@ html.tema-escuro .passos button svg{color:var(--destaque)}
 
 <script src="lib/leaflet.js"></script>
 <script src="lib/jszip.min.js"></script>
+<script src="lib/firebase-app-compat.js"></script>
+<script src="lib/firebase-auth-compat.js"></script>
+<script src="lib/firebase-firestore-compat.js"></script>
 <script src="comum.js"></script>
 <script src="motion.js"></script>
 <script src="missao.js"></script>
+<script src="nuvem-config.js"></script>
+<script src="nuvem.js"></script>
 <script src="planejador.js"></script>
 <script src="exportar.js"></script>
 <style>
