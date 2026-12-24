@@ -370,7 +370,7 @@ html.tema-sol #vMsg{color:#8a4b00}
 #telaClima{position:fixed;inset:0;z-index:1100;overflow-y:auto;overscroll-behavior:contain;background:var(--bg2);color:var(--ink);animation:clEntra var(--m-slow) var(--m-ease-out) both}
 @keyframes clEntra{from{opacity:0;transform:translateY(24px)}}
 body.em-clima{overflow:hidden}
-.cl-topo{position:sticky;top:0;z-index:2;background:var(--principal);color:#fff;padding:10px 12px 12px;display:grid;gap:10px}
+.cl-topo{position:sticky;top:0;z-index:2;background:var(--principal);color:#fff;padding:10px 12px}
 .cl-l1{display:flex;align-items:center;gap:10px}
 .cl-l1>div{flex:1;min-width:0}
 .cl-l1 h1{font-size:18px;margin:0}
@@ -383,9 +383,38 @@ body.em-clima{overflow:hidden}
 .cl-hora .cl-h{font-size:13.5px;color:var(--quieto);white-space:nowrap}
 .cl-hora b{font-size:14.5px;white-space:nowrap}
 .cl-hora small{font-size:13px;color:var(--quieto)}
-.cl-hora[aria-pressed=true]{background:var(--principal);color:#fff;border-color:var(--principal)}
+.cl-hora[aria-pressed=true]{background:var(--principal);color:#fff;border-color:light-dark(#0B2545,#BDF224);box-shadow:inset 0 0 0 1px light-dark(#0B2545,#BDF224)}
 .cl-hora[aria-pressed=true] .cl-h,.cl-hora[aria-pressed=true] small{color:#dbe4ef}
 .cl-ic svg{width:24px;height:24px;display:block}
+.cl-hora small{display:flex;align-items:center;gap:2px}
+.cl-hora small svg{width:12px;height:12px}
+.cl-marca{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;margin-top:3px}
+.cl-marca.n0{box-shadow:inset 0 0 0 1.5px #0B2545}
+#telaClima :focus-visible{outline-color:light-dark(#0B2545,#BDF224)}
+#telaClima :is(.cl-topo,.cl-lugar) :focus-visible{outline-color:#fff}
+.cl-fala{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
+.cl-marca svg{width:15px;height:15px;stroke-width:3.5}
+.cl-marca.n0,.cl-aval.n0{background:#BDF224;color:#0B2545}
+.cl-marca.n1,.cl-aval.n1{background:#FFB020;color:#2A1A00}
+.cl-marca.n2,.cl-aval.n2{background:#B42318;color:#fff}
+.cl-marca.nx{background:var(--linha)}
+.cl-aval{border-radius:16px;padding:16px;transition:background-color var(--m-base) var(--m-ease-out)}
+.cl-aval.nx{background:var(--bg);border:1px solid var(--linha)}
+.cl-av-topo{display:flex;align-items:center;gap:12px}
+.cl-av-topo>.cl-ic svg{width:36px;height:36px;stroke-width:3}
+.cl-aval h2{margin:0;font-size:26px;line-height:1.15}
+.cl-aval p{margin:0;font-size:14.5px}
+.cl-av-topo p::first-letter{text-transform:uppercase}
+.cl-av-lista{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:10px;font-size:15px}
+.cl-av-lista li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:8px}
+.cl-av-lista svg{width:18px;height:18px;stroke-width:3;margin-top:2px}
+.cl-aval p.cl-av-ok{margin-top:12px}
+.cl-av-pe .btn{width:100%;font-size:14.5px}
+.cl-av-pe .cl-nota{padding:0 4px}
+.cl-lugar{background:var(--principal);padding:0 12px 12px}
+.cl-linha:last-child{padding-bottom:2px}
+.cl-seg button:active,.cl-hora:active{transform:scale(.96)}
+.m-ptr{z-index:1200}
 .cl-quando{margin:0;padding:0 16px;font-size:13px;color:var(--quieto)}
 .cl-aviso{margin:12px 12px 0;padding:14px;border-radius:14px;background:var(--bg);border:1px solid var(--linha)}
 .cl-aviso p{margin:0}.cl-aviso .btn{margin-top:10px;width:100%}
@@ -397,7 +426,8 @@ body.em-clima{overflow:hidden}
 .cl-grande>b{font-size:40px;line-height:1.1;font-variant-numeric:tabular-nums}
 .cl-grande>span{color:var(--quieto);font-size:14.5px}
 .cl-dir{flex-basis:100%;display:flex;align-items:center;gap:8px}
-.cl-dir i{font-style:normal;font-size:22px;line-height:1;color:var(--ink);display:inline-block}
+.cl-dir .cl-ic{color:var(--ink)}
+.cl-dir .cl-ic svg{width:20px;height:20px}
 .cl-barra{display:grid;grid-template-columns:56px minmax(0,1fr) 72px;gap:10px;align-items:center;min-height:30px;font-size:14.5px}
 .cl-barra b{text-align:right;font-variant-numeric:tabular-nums}
 .cl-trilho{height:8px;border-radius:4px;background:var(--bg2);overflow:hidden}
@@ -421,14 +451,16 @@ body.em-clima{overflow:hidden}
       <div><h1 id="tClima">Clima para voo</h1><small id="clLugar"></small></div>
       <button class="btn claro icone" id="clAtualizar" type="button" data-haptic="leve" aria-label="Atualizar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7"/></svg></button>
     </div>
-    <div class="cl-seg" role="group" aria-label="Lugar da previsão">
+  </header>
+  <div class="cl-lugar"><div class="cl-seg" role="group" aria-label="Lugar da previsão">
       <button type="button" id="clAqui" data-haptic="leve" aria-pressed="false">Onde estou</button>
       <button type="button" id="clPlano" data-haptic="leve" aria-pressed="false">Área do plano</button>
     </div>
-  </header>
+  </div>
   <div class="cl-aviso" id="clAviso" role="status" hidden></div>
   <div class="cl-horas" id="clHoras" role="group" aria-label="Escolha a hora" hidden></div>
-  <p class="cl-quando" id="clQuando" aria-live="polite"></p>
+  <p class="cl-quando" id="clQuando"></p>
+  <p class="cl-fala" id="clFala" aria-live="polite"></p>
   <div class="cl-corpo" id="clCorpo"></div>
 </section>
 

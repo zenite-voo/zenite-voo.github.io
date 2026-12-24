@@ -1,7 +1,7 @@
 /* Zenite Voo · planejador na web: funciona sem internet e se atualiza sozinho.
    Arquivos do planejador: tenta a internet primeiro (sempre a versão mais nova) e usa a cópia guardada sem sinal.
    Imagens de satélite: guarda as que já foram vistas (até ~3000) para abrir o mapa sem internet. */
-const VERSAO = "0.1.28";
+const VERSAO = "0.1.29";
 const APP = 'zv-app-' + VERSAO, MAPA = 'zv-mapa-v1', MAX_MAPA = 3000;
 const ARQUIVOS = ["./", "./index.html", "./registrar.js", "./manifest.webmanifest", "./icone-192.png", "./icone-512.png", "./comum.js", "./exportar.js", "./missao.js", "./motion.css", "./motion.js", "./nuvem-config.js", "./nuvem.js", "./planejador.js", "./lib/firebase-app-compat.js", "./lib/firebase-auth-compat.js", "./lib/firebase-firestore-compat.js", "./lib/jszip.min.js", "./lib/leaflet.css", "./lib/leaflet.js"];
 
