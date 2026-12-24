@@ -198,7 +198,7 @@ button{cursor:pointer}
     </section>
 
     <section class="sec">
-      <p class="status" style="margin:0 0 10px">Privacidade: os planos e o rascunho atual (salvo sozinho a cada mudança) ficam neste aparelho. Se você entrar com a sua conta Google, os planos salvos também ficam guardados no Firebase (serviço do Google; banco de dados em São Paulo, mas o Google pode processar dados fora do Brasil), separados por conta, e é isso que faz eles aparecerem no PC e no celular. Nenhuma outra conta do app lê os seus planos; quem administra o projeto Firebase pela Zenite consegue vê-los pelo painel do Firebase. O login do Google guarda no Firebase o seu nome, e-mail, foto e as datas de acesso; o app usa o e-mail para conferir se a conta está liberada. Os planos ficam na nuvem até você excluir; "Apagar meus planos da nuvem" (no botão de conta) apaga todos, restando só um registro sem conteúdo de que o plano foi excluído. Para apagar a conta do login ou pedir outros direitos da LGPD, escreva para zenitetopnz@gmail.com. Ao sair da conta, os planos dela saem deste aparelho e continuam na conta. Sem entrar na conta, nada sai do aparelho. O mapa baixa as imagens de satélite da Esri; no app, o kit da DJI fala com os servidores da DJI (chave e zonas de voo restrito) e o app consulta o GitHub para saber se há versão nova. Os arquivos que você exporta saem do app: cuidado ao compartilhar. Não use CPF nem nome completo do proprietário no nome do plano. Na versão web, o site fica no GitHub Pages (que recebe o endereço IP de quem acessa) e as imagens de satélite já vistas ficam guardadas neste navegador até você apagar os dados.</p>
+      <p class="status" style="margin:0 0 10px">Privacidade: os planos e o rascunho atual (salvo sozinho a cada mudança) ficam neste aparelho. Se você entrar com a sua conta Google, os planos salvos também ficam guardados no Firebase (serviço do Google; banco de dados em São Paulo, mas o Google pode processar dados fora do Brasil), separados por conta, e é isso que faz eles aparecerem no PC e no celular. Nenhuma outra conta do app lê os seus planos; quem administra o projeto Firebase pela Zenite consegue vê-los pelo painel do Firebase. O login do Google guarda no Firebase o seu nome, e-mail, foto e as datas de acesso; o app usa o e-mail para conferir se a conta está liberada. Os planos ficam na nuvem até você excluir; "Apagar meus planos da nuvem" (no botão de conta) apaga todos, restando só um registro sem conteúdo de que o plano foi excluído. Para apagar a conta do login ou pedir outros direitos da LGPD, escreva para zenitetopnz@gmail.com. Ao sair da conta, os planos dela saem deste aparelho e continuam na conta. Sem entrar na conta, os planos não saem do aparelho. O mapa baixa as imagens de satélite da Esri; no app, o kit da DJI fala com os servidores da DJI (chave e zonas de voo restrito) e o app consulta o GitHub para saber se há versão nova. Ao abrir a aba Clima (só no app), a posição escolhida vai arredondada (cerca de 1 km) para o Open-Meteo e a região (cerca de 10 km) para a NOAA, só para buscar a previsão; NOAA e CelesTrak também recebem pedidos sem posição. Como qualquer site, esses serviços veem o endereço IP do aparelho. A última previsão e a posição arredondada dela ficam neste aparelho até você apagar os dados. O botão de NOTAM abre o site do DECEA com o código do aeroporto. Os arquivos que você exporta saem do app: cuidado ao compartilhar. Não use CPF nem nome completo do proprietário no nome do plano. Na versão web, o site fica no GitHub Pages (que recebe o endereço IP de quem acessa) e as imagens de satélite já vistas ficam guardadas neste navegador até você apagar os dados.</p>
       <button class="btn perigo m-ripple" id="bApagar" type="button">Apagar todos os dados deste aparelho</button>
     </section>
   </aside>
@@ -236,6 +236,7 @@ html.tema-escuro .passos button svg{color:var(--destaque)}
   <button class="btn m-ripple" type="button" id="nImportar" data-haptic="leve" aria-label="Importar área" title="Importar área"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v3h16v-3"/></svg></button>
   <button class="btn forte m-ripple" type="button" id="bSalvar" data-haptic="medio" disabled>Salvar plano</button>
   <button class="btn m-ripple" type="button" id="nVoar" data-haptic="leve" hidden aria-label="Voar este plano" title="Voar">Voar</button>
+  <button class="btn m-ripple" type="button" id="nClima" data-haptic="leve" hidden aria-label="Clima para voo" title="Clima"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" width="20" height="20" aria-hidden="true"><path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8a2.5 2.5 0 1 1-2.5 2.5"/></svg></button>
   <button class="btn m-ripple" type="button" id="nPlanos" data-haptic="leve" aria-label="Meus planos" title="Meus planos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
 </nav>
 
@@ -364,6 +365,72 @@ html.tema-sol #vMsg{color:#8a4b00}
   <h2 id="tReg">Registro do voo</h2>
   <ul id="listaRegistro"></ul>
 </div>
+
+<style>
+#telaClima{position:fixed;inset:0;z-index:1100;overflow-y:auto;overscroll-behavior:contain;background:var(--bg2);color:var(--ink);animation:clEntra var(--m-slow) var(--m-ease-out) both}
+@keyframes clEntra{from{opacity:0;transform:translateY(24px)}}
+body.em-clima{overflow:hidden}
+.cl-topo{position:sticky;top:0;z-index:2;background:var(--principal);color:#fff;padding:10px 12px 12px;display:grid;gap:10px}
+.cl-l1{display:flex;align-items:center;gap:10px}
+.cl-l1>div{flex:1;min-width:0}
+.cl-l1 h1{font-size:18px;margin:0}
+.cl-l1 small{display:block;color:#c7d3e3;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cl-seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:#ffffff1a}
+.cl-seg button{min-height:48px;border:0;border-radius:10px;background:transparent;color:#fff;font-weight:600}
+.cl-seg button[aria-pressed=true]{background:var(--destaque);color:var(--principal)}
+.cl-horas{display:flex;gap:6px;overflow-x:auto;padding:12px;scrollbar-width:none}
+.cl-hora{flex:none;min-width:68px;display:grid;justify-items:center;gap:3px;padding:10px 8px;border:1px solid var(--linha);border-radius:14px;background:var(--bg)}
+.cl-hora .cl-h{font-size:13.5px;color:var(--quieto);white-space:nowrap}
+.cl-hora b{font-size:14.5px;white-space:nowrap}
+.cl-hora small{font-size:13px;color:var(--quieto)}
+.cl-hora[aria-pressed=true]{background:var(--principal);color:#fff;border-color:var(--principal)}
+.cl-hora[aria-pressed=true] .cl-h,.cl-hora[aria-pressed=true] small{color:#dbe4ef}
+.cl-ic svg{width:24px;height:24px;display:block}
+.cl-quando{margin:0;padding:0 16px;font-size:13px;color:var(--quieto)}
+.cl-aviso{margin:12px 12px 0;padding:14px;border-radius:14px;background:var(--bg);border:1px solid var(--linha)}
+.cl-aviso p{margin:0}.cl-aviso .btn{margin-top:10px;width:100%}
+.cl-corpo{display:grid;gap:12px;padding:12px 12px calc(28px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto}
+.cl-card{background:var(--bg);border:1px solid var(--linha);border-radius:16px;padding:14px 16px}
+.cl-card h2{font-size:16px;margin:0 0 6px}
+.cl-card .btn{width:100%;margin-top:10px}
+.cl-grande{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;margin-bottom:10px}
+.cl-grande>b{font-size:40px;line-height:1.1;font-variant-numeric:tabular-nums}
+.cl-grande>span{color:var(--quieto);font-size:14.5px}
+.cl-dir{flex-basis:100%;display:flex;align-items:center;gap:8px}
+.cl-dir i{font-style:normal;font-size:22px;line-height:1;color:var(--ink);display:inline-block}
+.cl-barra{display:grid;grid-template-columns:56px minmax(0,1fr) 72px;gap:10px;align-items:center;min-height:30px;font-size:14.5px}
+.cl-barra b{text-align:right;font-variant-numeric:tabular-nums}
+.cl-trilho{height:8px;border-radius:4px;background:var(--bg2);overflow:hidden}
+.cl-trilho i{display:block;height:100%;border-radius:4px;background:light-dark(#0B2545,#BDF224);transform-origin:left;transition:transform var(--m-base) var(--m-ease-out)}
+.cl-barra.raj .cl-trilho i{background:light-dark(#5F738C,#9fb0c6)}
+.cl-linha{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:9px 0;border-top:1px solid var(--linha);font-size:15px}
+.cl-card h2+.cl-linha,.cl-sub+.cl-linha{border-top:0}
+.cl-linha b{text-align:right;font-variant-numeric:tabular-nums}
+.cl-linha small{grid-column:1/-1;color:var(--quieto);font-size:13.5px}
+.cl-nota,.cl-sub{margin:6px 0 0;color:var(--quieto);font-size:13.5px}
+.cl-sub{margin:0 0 4px}
+.cl-cru{margin:8px 0 0;padding:10px;border-radius:10px;background:var(--bg2);font:13px/1.45 ui-monospace,monospace;overflow-wrap:anywhere}
+.cl-fontes{margin:0;padding:0 4px;color:var(--quieto);font-size:13px}
+@media (max-width:400px){.topo .marca svg{display:none}.topo{padding-left:14px;padding-right:12px}}
+@media (max-width:430px){.barra{gap:2px;padding:6px}.barra .btn{padding:8px 11px}.barra .btn.forte{padding:8px 14px}}
+</style>
+<section id="telaClima" hidden role="dialog" aria-modal="true" aria-labelledby="tClima">
+  <header class="cl-topo">
+    <div class="cl-l1">
+      <button class="btn claro icone" id="clVoltar" type="button" data-haptic="leve" aria-label="Voltar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div><h1 id="tClima">Clima para voo</h1><small id="clLugar"></small></div>
+      <button class="btn claro icone" id="clAtualizar" type="button" data-haptic="leve" aria-label="Atualizar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7"/></svg></button>
+    </div>
+    <div class="cl-seg" role="group" aria-label="Lugar da previsão">
+      <button type="button" id="clAqui" data-haptic="leve" aria-pressed="false">Onde estou</button>
+      <button type="button" id="clPlano" data-haptic="leve" aria-pressed="false">Área do plano</button>
+    </div>
+  </header>
+  <div class="cl-aviso" id="clAviso" role="status" hidden></div>
+  <div class="cl-horas" id="clHoras" role="group" aria-label="Escolha a hora" hidden></div>
+  <p class="cl-quando" id="clQuando" aria-live="polite"></p>
+  <div class="cl-corpo" id="clCorpo"></div>
+</section>
 
 </body>
 </html>

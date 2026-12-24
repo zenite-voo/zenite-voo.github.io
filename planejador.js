@@ -383,6 +383,7 @@
     try { window.ZVNuvem && ZVNuvem.sair(true); } catch (e) {}   // sai da conta; os planos dela continuam na nuvem
     try { localStorage.removeItem('zenite-voo-excluir-v1'); } catch (e) {}
     try { localStorage.removeItem(CHAVE); localStorage.removeItem(RASC); localStorage.removeItem(OFF); } catch (e) {}
+    try { window.ZVClima && ZVClima.limpar(); } catch (e) {}
     try { window.AndroidBridge && window.AndroidBridge.limparMapa && window.AndroidBridge.limparMapa(); } catch (e) {}
     try { if (window.caches) caches.delete('zv-mapa-v1'); } catch (e) {}   // planejador na web: satélite guardado
     b.dataset.conf = ''; b.textContent = 'Apagar todos os dados deste aparelho';
