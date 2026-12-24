@@ -56,6 +56,65 @@
     desenharArea(); recalcular();
   });
 
+  /* ---------- onde estou: ponto azul, botão no mapa e centralização do plano novo ---------- */
+  let pontoAzul = null, circulo = null, espera = null, mexeu = false, vistoEm = 0;
+  const emVoo = () => document.body.classList.contains('em-voo');
+  const SEM_POSICAO = 'Não consegui achar a sua posição. Ligue a localização do celular e toque de novo no botão do mapa.';
+  const icEu = L.divIcon({ className: '', html: '<div class="eu"></div>', iconSize: [22, 22], iconAnchor: [11, 11] });
+  ['dragstart', 'click'].forEach(ev => mapa.on(ev, () => { mexeu = true; }));
+  mapa.zoomControl.getContainer().addEventListener('click', () => { mexeu = true; });
+  mapa.getContainer().addEventListener('wheel', () => { mexeu = true; }, { passive: true });
+  mapa.getContainer().addEventListener('touchstart', e => { if (e.touches.length > 1) mexeu = true; }, { passive: true });   // pinça para dar zoom
+  const btEu = L.control({ position: 'topright' });
+  btEu.onAdd = () => {
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'bEu'; b.className = 'btn m-ripple'; b.dataset.haptic = 'leve'; b.title = 'Onde estou'; b.setAttribute('aria-label', 'Centralizar o mapa onde estou');
+    b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>';
+    L.DomEvent.disableClickPropagation(b); b.addEventListener('click', () => irParaMim(true)); return b;
+  };
+  btEu.addTo(mapa);
+  function fimEspera() { if (espera) clearTimeout(espera.prazo); espera = null; $('bEu').classList.remove('carregando'); }
+  function erroPosicao(txt) { const p = espera && espera.pedido; fimEspera(); if (p) { $('stArea').textContent = txt; Motion.erro($('bEu')); } }
+  /** Chega do app (ZVClima.posicao) ou do navegador. precisao em metros. */
+  function aoPosicao(lat, lon, precisao, idadeMs) {
+    if (!isFinite(lat) || !isFinite(lon) || lat == null || lon == null) { erroPosicao(SEM_POSICAO); return; }
+    if (idadeMs > 90000) { if (espera && window.AndroidBridge && AndroidBridge.pedirPosicaoMapa) AndroidBridge.pedirPosicaoMapa(); return; }   // veio velha, da aba Clima: o mapa pede outra
+    vistoEm = Date.now();
+    const ll = [lat, lon], r = precisao > 0 ? Math.min(precisao, 5000) : 0;
+    if (!pontoAzul) {
+      circulo = L.circle(ll, { radius: r, color: '#1A73E8', weight: 1, fillColor: '#1A73E8', fillOpacity: .15, interactive: false }).addTo(mapa);
+      pontoAzul = L.marker(ll, { icon: icEu, interactive: false, keyboard: false, alt: 'Você está aqui' }).addTo(mapa);
+    } else { pontoAzul.setLatLng(ll); circulo.setLatLng(ll).setRadius(r); }
+    pontoAzul.setOpacity(1);
+    const e = espera; if (!e) return;
+    fimEspera(); if (e.voo !== emVoo()) return;   // mudou de tela enquanto esperava
+    // sozinho, só centraliza se ainda não há área e a pessoa não mexeu no mapa enquanto esperava
+    if (e.pedido || (!plano.area.length && !mexeu && !e.voo)) mapa.setView(ll, r > 500 ? 14 : 17, { animate: !matchMedia('(prefers-reduced-motion:reduce)').matches });
+  }
+  /** pedido = a pessoa tocou no botão (mostra erro e pede permissão); sem isso é silencioso. */
+  function irParaMim(pedido) {
+    const B = window.AndroidBridge, noApp = !!(B && B.pedirPosicaoMapa);
+    fimEspera(); if (!pedido) mexeu = false;
+    if (noApp && emVoo() && !B.temLocalizacao()) { Motion.wiggle($('bEu')); return; }   // nunca abre a pergunta do Android por cima dos comandos de voo
+    const novo = espera = { pedido, voo: emVoo(), prazo: setTimeout(() => { if (espera === novo) erroPosicao(noApp && !B.temLocalizacao() ? 'Falta a permissão de localização precisa. Libere em Configurações do Android, Apps, Zenite Voo, Permissões.' : SEM_POSICAO); }, noApp && !B.temLocalizacao() ? 20000 : 45000) };
+    if (pedido) $('bEu').classList.add('carregando');
+    if (noApp) {
+      if (B.temLocalizacao()) { B.pedirPosicaoMapa(); return; }
+      if (!pedido) { fimEspera(); return; }
+      B.pedirLocalizacao(true);
+      const t = setInterval(() => { if (espera !== novo) clearInterval(t); else if (B.temLocalizacao()) { clearInterval(t); B.pedirPosicaoMapa(); } }, 700);
+      return;
+    }
+    if (!navigator.geolocation) { erroPosicao('Este navegador não informa a posição.'); return; }
+    const pedir = () => navigator.geolocation.getCurrentPosition(p => { if (espera === novo) aoPosicao(p.coords.latitude, p.coords.longitude, p.coords.accuracy); },
+      () => { if (espera === novo) erroPosicao('O navegador não liberou a posição. Permita a localização para este site e tente de novo.'); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 120000 });
+    if (pedido) { pedir(); return; }
+    // no navegador, sozinho só se a permissão já foi dada (não abre pergunta sem a pessoa tocar)
+    if (navigator.permissions && navigator.permissions.query) navigator.permissions.query({ name: 'geolocation' }).then(s => { if (espera === novo) { if (s.state === 'granted') pedir(); else fimEspera(); } }, () => { if (espera === novo) fimEspera(); });
+    else fimEspera();
+  }
+
+  setInterval(() => { if (pontoAzul && Date.now() - vistoEm > 120000) pontoAzul.setOpacity(.45); }, 15000);   // posição antiga fica apagada
+
   function modoDesenho(on) {
     desenhando = on;
     const b = $('bDesenhar');
@@ -322,6 +381,7 @@
   $('psVoar').addEventListener('click', () => { Motion.closeSheet(); setTimeout(() => $('nVoar').click(), 250); });
 
   function abrir(p) {
+    fimEspera();
     plano = { id: p.id || novoId(), nome: p.nome || '', area: p.area.slice(), criado: p.criado, salvoUmaVez: true };
     $('nome').value = plano.nome; aplicarParams(p.parametros); rotulos();
     modoDesenho(false); recalcular(); enquadrar();
@@ -375,7 +435,7 @@
   const abrirPlanos = () => { montarLista(); Motion.openSheet('#folhaPlanos'); };
   $('bPlanos').addEventListener('click', abrirPlanos);
   $('nPlanos').addEventListener('click', abrirPlanos);
-  $('bNovo').addEventListener('click', () => { Motion.closeSheet(); novoPlano(); });
+  $('bNovo').addEventListener('click', () => { Motion.closeSheet(); novoPlano(); irParaMim(false); });
 
   $('bApagar').addEventListener('click', () => {
     const b = $('bApagar');
@@ -392,7 +452,7 @@
 
   // Ponte para a tela de voo do app Android (no navegador do PC não faz nada)
   window.ZV = Object.assign(window.ZV || {}, {
-    mapa, gRota, gFotos, onMapaPlano: aoBaixarSatelite,
+    mapa, gRota, gFotos, onMapaPlano: aoBaixarSatelite, onPosicao: aoPosicao,
     onMapaLimpo: () => { ZVComum.esquecerOffline(); },
     plano: () => ({ id: plano.id, nome: plano.nome || 'Plano sem nome', area: plano.area.slice() }),
     resultado: () => resultado,
@@ -416,4 +476,12 @@
   const r = ler(RASC), v = r && validarPlano(r);
   rotulos();
   if (v) { abrir(v); plano.salvoUmaVez = !!r.salvoUmaVez; } else recalcular();
+  // Sem área aberta, o mapa começa onde a pessoa está (com área, mostra a área). O app só responde depois que a página termina de carregar.
+  const comecarAqui = () => { if (!plano.area.length && !mexeu) irParaMim(false); };
+  window.addEventListener('load', () => { setTimeout(comecarAqui, 700); setTimeout(() => { if (!pontoAzul && !(espera && espera.pedido)) comecarAqui(); }, 4000); });
+  // Permissão dada agora (primeira abertura): centraliza assim que ela chegar.
+  const B0 = window.AndroidBridge;
+  if (B0 && B0.pedirPosicaoMapa && !B0.temLocalizacao()) { let n = 0; const t = setInterval(() => { if (B0.temLocalizacao()) { clearInterval(t); if (!espera) comecarAqui(); } else if (++n > 400) clearInterval(t); }, 1500); }
+  let saiu = 0;
+  document.addEventListener('visibilitychange', () => { if (document.hidden) saiu = Date.now(); else if (saiu && Date.now() - saiu > 300000 && !plano.area.length && !desenhando && !mexeu && !emVoo()) irParaMim(false); });
 }
